@@ -7,22 +7,35 @@ import jwt from "jsonwebtoken"
 import mongoose from "mongoose";
 
 
-const generateAccessAndRefereshTokens = async(userId) =>{
+const generateAccessAndRefreshTokens = async (userId) => {
     try {
-        const user = await User.findById(userId)
-        const accessToken = user.generateAccessToken()
-        const refreshToken = user.generateRefreshToken()
+        console.log("USER ID:", userId);
 
-        user.refreshToken = refreshToken
-        await user.save({ validateBeforeSave: false })
+        const user = await User.findById(userId);
 
-        return {accessToken, refreshToken}
+        console.log("USER FOUND:", user ? "YES" : "NO");
 
+        const accessToken = user.generateAccessToken();
+
+        console.log("ACCESS TOKEN GENERATED");
+
+        const refreshToken = user.generateRefreshToken();
+
+        console.log("REFRESH TOKEN GENERATED");
+
+        user.refreshToken = refreshToken;
+
+        await user.save({ validateBeforeSave: false });
+
+        console.log("USER SAVED");
+
+        return { accessToken, refreshToken };
 
     } catch (error) {
-        throw new ApiError(500, "Something went wrong while generating referesh and access token")
+        console.log("🔥 ACTUAL TOKEN ERROR:", error);
+        throw new ApiError(500, error.message);
     }
-}
+};
 
 const registerUser = asyncHandler( async (req, res) => {
     // get user details from frontend
@@ -112,6 +125,10 @@ const loginUser = asyncHandler(async (req, res) =>{
     if (!username && !email) {
         throw new ApiError(400, "username or email is required")
     }
+
+    if (!password) {
+        throw new ApiError(400, "password is required")
+    }
     
     // Here is an alternative of above code based on logic discussed in video:
     // if (!(username || email)) {
@@ -133,7 +150,7 @@ const loginUser = asyncHandler(async (req, res) =>{
     throw new ApiError(401, "Invalid user credentials")
     }
 
-   const {accessToken, refreshToken} = await generateAccessAndRefereshTokens(user._id)
+   const {accessToken, refreshToken} = await generateAccessAndRefreshTokens(user._id)
 
     const loggedInUser = await User.findById(user._id).select("-password -refreshToken")
 
@@ -212,7 +229,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
             secure: true
         }
     
-        const {accessToken, newRefreshToken} = await generateAccessAndRefereshTokens(user._id)
+        const {accessToken, newRefreshToken} = await generateAccessAndRefreshTokens(user._id)
     
         return res
         .status(200)
